@@ -452,22 +452,32 @@ const $=id=>document.getElementById(id);
 const ROOT=$('root');
 
 /* ===================== ส่งคะแนนเข้าชีต (มีคิว เน็ตหลุดก็ส่งทีหลัง) ===================== */
-let OB=LS.get('tap-outbox',[]), FLUSHING=false;
+/* ส่งทีละชุด รอคำตอบ "ok" ก่อนลบออกจากคิว · ส่งไม่สำเร็จ = ส่งสำรองแบบไม่รอคำตอบด้วย (หลังบ้านกันแถวซ้ำด้วยรหัสแถว) แล้วลองใหม่ทุก 8 วิ */
+let OB=LS.get('tap-outbox',[]), FLUSHING=false, SYNC_ERR='', onSyncChange=null;
 function queueRow(row){OB.push(row);LS.set('tap-outbox',OB);paintSync();flush();}
+const isPending=id=>OB.some(r=>r.id===id);
 async function flush(){
   if(!API||FLUSHING||!OB.length) return; FLUSHING=true;
+  const batch=OB.slice(0,20), body=JSON.stringify({rows:batch});
   try{
-    const batch=OB.slice(0,20);
-    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({rows:batch})});
+    const res=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body,cache:'no-store',redirect:'follow'});
     const j=await res.json();
-    if(j&&j.ok){const ids=new Set(batch.map(r=>r.id));OB=OB.filter(r=>!ids.has(r.id));LS.set('tap-outbox',OB);}
-  }catch(_){}
+    if(j&&j.ok){const ids=new Set(batch.map(r=>r.id));OB=OB.filter(r=>!ids.has(r.id));LS.set('tap-outbox',OB);SYNC_ERR='';}
+    else SYNC_ERR=(j&&j.error)||'หลังบ้านตอบผิดปกติ';
+  }catch(e){
+    SYNC_ERR=navigator.onLine===false?'ไม่มีเน็ต':'ส่งไม่ผ่าน';
+    try{fetch(API,{method:'POST',mode:'no-cors',body,keepalive:true});}catch(_){}
+  }
   FLUSHING=false; paintSync();
   if(OB.length) setTimeout(flush,8000);
 }
 window.addEventListener('online',flush);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)flush();});
-function paintSync(){const el=$('sync');if(!el)return;el.hidden=!OB.length;el.textContent=`รอส่ง ${OB.length}`;}
+function paintSync(){
+  const el=$('sync');
+  if(el){el.hidden=!OB.length;el.textContent=`รอส่ง ${OB.length}${SYNC_ERR?' · '+SYNC_ERR:''}`;}
+  if(onSyncChange) onSyncChange();
+}
 
 if(location.hash.replace('#','').split('&')[0]==='teacher') bootTeacher(); else bootStudent();
 
@@ -481,9 +491,11 @@ function bootStudent(){
   let ME=LS.get('tap-me',{people:[],cur:null});
   let BEST=LS.get('tap-best',{});      /* ฝึกเอง: คะแนนดีสุดรายคนรายข้อ (เก็บในเครื่อง ไม่ส่ง) */
   let EXR=LS.get('tap-exr',{});        /* สอบ: ผลรายคาบรายคนรายข้อ */
+  let EXPIRED=false;
   let SESS=readSession();
   let P={view:'lib',si:0,ii:0,bpm:null,bpmSet:-1,syl:false,inSess:false,attempt:null,res:null,down:null,phase:'idle',count:0,tapSnd:true,libScroll:0,allDone:false};
-  let IDLE=null, ADV=null;
+  let IDLE=null, ADV=null, LASTROW={};   /* LASTROW[รหัสข้อของคนนี้] = รหัสแถวที่ส่ง → บอกได้ว่าส่งถึงชีตแล้วหรือยัง */
+  onSyncChange=()=>{if(P.view==='play'&&mode()==='exam'&&!P.attempt)paintPad();};
 
   /* ---- คาบที่ครูเปิด: ค่าทั้งหมดอยู่ในลิงก์/QR ใช้ได้ 3 ชั่วโมง ---- */
   function readSession(){
@@ -496,7 +508,8 @@ function bootStudent(){
       if(s) LS.set('tap-sess',s);
       history.replaceState(null,'',location.pathname);
     } else s=LS.get('tap-sess',null);
-    if(s&&Date.now()>s.t*1000+SESSION_HOURS*3600e3) s=null;
+    /* หมดเวลา: นับจากนาฬิกาของมือถือ ถ้าเวลาในลิงก์อยู่ในอนาคต (นาฬิกาเครื่องครูเดินเร็ว) ถือว่ายังใช้ได้ */
+    if(s&&Date.now()>s.t*1000+SESSION_HOURS*3600e3){if(q.get('m'))EXPIRED=true;s=null;}
     return s;
   }
   const person=()=>ME.people.find(p=>p.id===ME.cur)||null;
@@ -547,7 +560,7 @@ function bootStudent(){
   function renderLib(){
     P.view='lib'; stopSelf();
     $S.innerHTML=`<div class="hd"><div class="grow"><div class="t">เคาะจังหวะ</div></div><span class="pill warn" id="sync" hidden></span>${whoChip()}</div>
-    <div class="body" id="libBody">${SESS?sessCard():''}${SETS.map(setHtml).join('')}</div>`;
+    <div class="body" id="libBody">${SESS?sessCard():EXPIRED?'<div class="card" style="border:2px solid var(--bad)"><b style="color:var(--bad)">QR นี้หมดเวลาแล้ว</b><div class="small">ขอให้ครูกด "สร้าง QR ใหม่" แล้วสแกนอีกครั้ง · ตอนนี้ฝึกเองได้ แต่ยังไม่นับเป็นการสอบ</div></div>':''}${SETS.map(setHtml).join('')}</div>`;
     $('libBody').scrollTop=P.libScroll; paintSync();
   }
   function sessCard(){
@@ -652,7 +665,9 @@ function bootStudent(){
     }
     if(md==='exam'){
       const v=EXR[exKey(it)];
-      if(v!=null){setPad(v,roundsTxt(P.res&&!P.res.incomplete?P.res:null)+'บันทึกแล้ว ✓',false,sColorDark(v));return;}
+      const rid=LASTROW[exKey(it)], sent=!rid||!isPending(rid);
+      const st=sent?'<b>ส่งถึงครูแล้ว ✓</b>':`กำลังส่ง…${SYNC_ERR?' ('+SYNC_ERR+' · จะลองส่งเองเรื่อย ๆ อย่าเพิ่งปิดหน้านี้)':''}`;
+      if(v!=null){setPad(v,roundsTxt(P.res&&!P.res.incomplete?P.res:null)+st,false,sColorDark(v));return;}
       if(P.res&&P.res.incomplete){setPad('ยังไม่ครบ',`เล่นได้ ${P.res.played}/${SESS.reps} รอบ · เริ่มใหม่ได้เลย`,true);return;}
       setPad('พร้อม',SESS.reps>1?`เล่น ${SESS.reps} รอบต่อเนื่อง`:'',true);return;
     }
@@ -757,7 +772,7 @@ function bootStudent(){
       } else {
         const r=takeResult(it,R,a.taps,a.bpm,false,true); P.res=r;
         EXR[exKey(it)]=r.score; LS.set('tap-exr',EXR);
-        queueRow(rowOf(it,'ครบ',r.score,r.rounds.map(x=>x.score).join(' / ')));
+        const row=rowOf(it,'ครบ',r.score,r.rounds.map(x=>x.score).join(' / ')); LASTROW[exKey(it)]=row.id; queueRow(row);
         const L=navList(), k=navPos(), nxt=L.slice(k+1).find(([s,i])=>EXR[exKey(SETS[s].items[i])]==null)||L.find(([s,i])=>EXR[exKey(SETS[s].items[i])]==null);
         ADV=setTimeout(()=>{ADV=null; if(P.view!=='play'||!P.inSess) return;
           if(nxt) openItem(nxt[0],nxt[1]); else {P.allDone=true;paintAll();}},2600);
@@ -856,9 +871,20 @@ function bootTeacher(){
         <div class="tdots" id="tdots">${Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''}"></i>`).join('')}</div>
         <button class="gbtn ${on?'dark':ex?'bad':''}" data-t="met">${on?'■ หยุดเมโทรนอม':'▶ เปิดเมโทรนอม'}</button>
         <div class="small">${ex?'เด็กหยุดเคาะประมาณ 3 วินาที = มือถือนับใหม่เอง · ครูบอกหยุด แล้วนับ "หนึ่ง สอง สาม สี่" ใหม่ได้เลย':'บอกเด็กให้ปัดไปข้อเดียวกับครู'}</div>
+        ${ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:''}
       </div>
     </div>`;
     drawQR($('qr'),link,240);
+  }
+  /* นับแถวที่ส่งถึงชีตของคาบนี้ (ทุก 10 วิ ระหว่างเปิดสอบ) */
+  let CNT_TXT='ส่งถึงชีตแล้ว: กำลังเช็ก…', CNT_T=null;
+  async function pollCount(){
+    clearTimeout(CNT_T); const S=TS.sess; if(!S||S.mode!=='exam'||!API) return;
+    try{const j=await (await fetch(API+'?class='+encodeURIComponent(S.id),{cache:'no-store'})).json();
+      if(j&&j.ok){const c=j.count;CNT_TXT=`ส่งถึงชีตแล้ว: ${c.people} คน · ครบ ${c.done} ข้อ${c.part?` · ไม่ครบ ${c.part}`:''}`;}}
+    catch(_){CNT_TXT='ส่งถึงชีตแล้ว: เช็กไม่ได้ (เน็ตครู)';}
+    const el=$('cnt'); if(el) el.textContent=CNT_TXT;
+    CNT_T=setTimeout(pollCount,10000);
   }
   function drawQR(el,text,size){
     if(!el) return;
@@ -897,14 +923,16 @@ function bootTeacher(){
     else if(k==='tnext'){TS.ti=Math.min(S.items.length-1,TS.ti+1);}
     else if(k==='syl'){TS.syl=!TS.syl;}
     else if(k==='big'){showBig();return;}
+    else if(k==='cnt'){pollCount();return;}
     else if(k==='copy'){const t=linkOf(S);try{await navigator.clipboard.writeText(t);b.textContent='คัดลอกแล้ว ✓';}catch(_){const r=document.createRange();r.selectNodeContents($('link'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}return;}
     else if(k==='met'){
       if(RUN&&RUN.kind==='teacher'){runStop();}
       else{const bpb=model(SETS[S.si].items[S.items[0]]).bpb;keepAwake();runLoop('teacher',{bpm:S.bpm,bpb,onBeat:x=>tDots(x%bpb),onStop:()=>setTimeout(paint,0)});}
     }
     save(); paint();
+    if(k==='create') {CNT_TXT='ส่งถึงชีตแล้ว: 0 คน';pollCount();}
   });
-  paint();
+  paint(); pollCount();
 }
 </script>
 </body>
