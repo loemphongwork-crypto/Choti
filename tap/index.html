@@ -732,8 +732,21 @@ function bootStudent(){
     {const hi=md==='self'?M.hits[Math.min(n,N)-1]:M.hits[(n-1)%N];setTimeout(()=>paintNota(hi),30);}
     /* จบชุด: ครบแล้ว ~1.2 จังหวะ · หยุดเคาะนานกว่าช่วงห่างยาวสุดของโจทย์ + 2 จังหวะ (≥ 3 วิ) = จบ แล้วเคาะใหม่ = ชุดใหม่ (นับใหม่อัตโนมัติ) */
     const goal=md==='exam'?SESS.reps*N:md==='self'?N:Infinity;
-    a.wait=n>=goal?Math.max(700,1.2*beat):(md==='self'?null:Math.max(3000,(M.maxGap+2)*beat));
+    /* ครูเปลี่ยนความเร็วได้ระหว่างคาบ → ครูนำใช้ความเร็วที่วัดจากการเคาะจริง (ยังเคาะน้อย = เผื่อช้าลงได้ถึง ~1.6 เท่า) */
+    const bt=md==='self'?beat:(n>=3?tapBeat(a.taps,M,beat):beat*1.6);
+    a.wait=n>=goal?Math.max(700,1.2*bt):(md==='self'?null:Math.max(3000,(M.maxGap+2)*bt));
     clearTimeout(IDLE);
+  }
+  /* วัด 1 จังหวะ (ms) จากการเคาะ: เทียบช่วงห่างแต่ละครั้งกับช่วงห่างที่โน้ตกำหนด (ถือว่าเคาะตามลำดับโน้ต วนรอบได้) แล้วเอาค่ากลาง */
+  function tapBeat(taps,M,fallback){
+    const on=M.onsets, N=on.length, T=M.total/M.beatQ, rs=[];
+    for(let k=1;k<taps.length;k++){
+      const i=(k-1)%N, j=k%N, gb=j===0?T-on[N-1]+on[0]:on[j]-on[i];
+      if(gb>0) rs.push((taps[k]-taps[k-1])/gb);
+    }
+    if(!rs.length) return fallback;
+    rs.sort((x,y)=>x-y);
+    return Math.max(fallback*.5,Math.min(fallback*2,rs[Math.floor(rs.length/2)]));
   }
   function holdLoop(){
     const d=P.down; if(!d) return;
@@ -764,15 +777,16 @@ function bootStudent(){
     } else {
       const n=a.taps.length;
       if(n<Math.max(2,Math.ceil(N/2))){P.res=null;paintAll();return;} /* เผลอแตะ */
-      const T=M.total/M.beatQ, beat=60000/a.bpm, R=SESS.reps;
+      /* ความเร็ววัดจากการเคาะ (ครูเปลี่ยนความเร็วได้โดยไม่ต้องสร้าง QR ใหม่) · เช็กว่าเล่นครบทุกรอบจากระยะเวลาก่อน แล้วคิดคะแนนรอบความเร็วนั้น */
+      const T=M.total/M.beatQ, R=SESS.reps, beat=tapBeat(a.taps,M,60000/a.bpm), bpm=Math.round(60000/beat);
       const span=a.taps[n-1]-a.taps[0], need=((R-1)*T+M.onsets[N-1]-M.onsets[0])*beat;
       if(span<need*.8){
         P.res={incomplete:true,played:Math.min(R-1,Math.floor(n/N))};
-        queueRow(rowOf(it,'ไม่ครบ (นับใหม่)','',''));
+        queueRow(rowOf(it,'ไม่ครบ (นับใหม่)','','',bpm));
       } else {
-        const r=takeResult(it,R,a.taps,a.bpm,false,true); P.res=r;
+        const r=takeResult(it,R,a.taps,bpm,true,true); P.res=r;
         EXR[exKey(it)]=r.score; LS.set('tap-exr',EXR);
-        const row=rowOf(it,'ครบ',r.score,r.rounds.map(x=>x.score).join(' / ')); LASTROW[exKey(it)]=row.id; queueRow(row);
+        const row=rowOf(it,'ครบ',r.score,r.rounds.map(x=>x.score).join(' / '),bpm); LASTROW[exKey(it)]=row.id; queueRow(row);
         const L=navList(), k=navPos(), nxt=L.slice(k+1).find(([s,i])=>EXR[exKey(SETS[s].items[i])]==null)||L.find(([s,i])=>EXR[exKey(SETS[s].items[i])]==null);
         ADV=setTimeout(()=>{ADV=null; if(P.view!=='play'||!P.inSess) return;
           if(nxt) openItem(nxt[0],nxt[1]); else {P.allDone=true;paintAll();}},2600);
@@ -780,9 +794,9 @@ function bootStudent(){
     }
     paintAll();
   }
-  function rowOf(it,status,score,rounds){
+  function rowOf(it,status,score,rounds,bpm){
     const p=person()||{name:'',room:'',no:''};
-    return {id:uid(),at:new Date().toISOString(),sid:SESS.id,set:SETS[SESS.si].name,item:it.no,bpm:SESS.bpm,reps:SESS.reps,
+    return {id:uid(),at:new Date().toISOString(),sid:SESS.id,set:SETS[SESS.si].name,item:it.no,bpm:bpm||SESS.bpm,reps:SESS.reps,
       name:p.name,room:p.room,no:p.no,dev:DEV,status,score,rounds};
   }
 
@@ -867,7 +881,7 @@ function bootTeacher(){
         <div class="tbig"><button class="nav" data-t="tprev" ${ti<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button><div><b>ข้อ ${ii+1}</b><span>${ti+1} / ${n}</span></div><button class="nav" data-t="tnext" ${ti>=n-1?'disabled':''} aria-label="ข้อถัดไป">›</button></div>
         <div class="tnota">${renderNota(it,{...notaOpt(M),syl:TS.syl,reserve:true,sf:13})}</div>
         <div class="row"><button class="sylbtn ${TS.syl?'on':''}" data-t="syl" style="margin-left:0">${TS.syl?'ซ่อนคำอ่าน':'แสดงคำอ่าน'}</button><span class="grow"></span>
-          ${ex?`<span class="pill">${S.bpm} BPM (ล็อก)</span>`:stepper('bpm',S.bpm,'BPM')}</div>
+          ${stepper('bpm',S.bpm,'BPM')}</div>
         <div class="tdots" id="tdots">${Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''}"></i>`).join('')}</div>
         <button class="gbtn ${on?'dark':ex?'bad':''}" data-t="met">${on?'■ หยุดเมโทรนอม':'▶ เปิดเมโทรนอม'}</button>
         <div class="small">${ex?'เด็กหยุดเคาะประมาณ 3 วินาที = มือถือนับใหม่เอง · ครูบอกหยุด แล้วนับ "หนึ่ง สอง สาม สี่" ใหม่ได้เลย':'บอกเด็กให้ปัดไปข้อเดียวกับครู'}</div>
@@ -911,7 +925,7 @@ function bootTeacher(){
     else if(k==='bpm-'||k==='bpm+'){
       const d=k==='bpm+'?4:-4;
       if(!S) TS.bpm=Math.max(40,Math.min(160,TS.bpm+d));
-      else if(S.mode==='together'){S.bpm=Math.max(40,Math.min(160,S.bpm+d));if(RUN&&RUN.kind==='teacher')RUN.setBpm(S.bpm);}
+      else{S.bpm=Math.max(40,Math.min(160,S.bpm+d));if(RUN&&RUN.kind==='teacher')RUN.setBpm(S.bpm);} /* ปรับได้ทั้งซ้อมและสอบ ไม่ต้องสร้าง QR ใหม่ */
     }
     else if(k==='reps-'||k==='reps+'){TS.reps=Math.max(1,Math.min(10,TS.reps+(k==='reps+'?1:-1)));}
     else if(k==='create'){
