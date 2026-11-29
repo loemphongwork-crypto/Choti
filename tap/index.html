@@ -844,6 +844,7 @@ function bootTeacher(){
   let TS=LS.get('tap-teacher',null)||{mode:'together',si:0,items:[0,1,2,3,4,5],bpm:76,reps:2,sess:null,ti:0,syl:false};
   const save=()=>LS.set('tap-teacher',TS);
   if(TS.sess&&Date.now()>TS.sess.t*1000+SESSION_HOURS*3600e3) TS.sess=null;
+  if(TS.sess&&!TS.sess.bpm0) TS.sess.bpm0=TS.sess.bpm; /* QR ที่สร้างก่อนรุ่นนี้: ตรึงความเร็วในลิงก์ไว้ที่ค่าปัจจุบัน */
   ROOT.innerHTML='<div class="tapp" id="T"></div>';
   const $T=$('T');
   /* ลิงก์/QR ใช้ความเร็วตอนสร้าง (bpm0) → ครูกด − / + แล้ว QR ไม่เปลี่ยน (มือถือวัดความเร็วจากการเคาะเองอยู่แล้ว) */
@@ -889,7 +890,8 @@ function bootTeacher(){
         ${ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:''}
       </div>
     </div>`;
-    drawQR($('qr'),link,240);
+    if(QR_CACHE&&QR_CACHE.link===link){$('qr').replaceWith(QR_CACHE.el);} /* ลิงก์เดิม = ใช้ภาพ QR เดิม ไม่วาดใหม่ */
+    else{drawQR($('qr'),link,240);QR_CACHE={link,el:$('qr')};}
   }
   /* นับแถวที่ส่งถึงชีตของคาบนี้ (ทุก 10 วิ ระหว่างเปิดสอบ) */
   let CNT_TXT='ส่งถึงชีตแล้ว: กำลังเช็ก…', CNT_T=null;
@@ -901,6 +903,7 @@ function bootTeacher(){
     const el=$('cnt'); if(el) el.textContent=CNT_TXT;
     CNT_T=setTimeout(pollCount,10000);
   }
+  let QR_CACHE=null;
   function drawQR(el,text,size){
     if(!el) return;
     if(window.QRCode){el.innerHTML='';new QRCode(el,{text,width:size,height:size,correctLevel:QRCode.CorrectLevel.M});}
