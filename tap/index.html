@@ -175,6 +175,13 @@ button.pill{min-height:34px;padding:4px 12px}
 .tdots i{width:20px;height:20px;border-radius:50%;background:var(--soft);border:1px solid var(--line)}
 .tdots i.lit{background:var(--dark);border-color:var(--dark)}
 .tdots i.a.lit{background:var(--pri);border-color:var(--pri)}
+.proj{gap:18px;padding:20px}
+.proj .tbig{gap:16px}
+.proj .pnum{font-size:clamp(40px,7vw,72px);line-height:1.1}
+.arrowT{width:clamp(64px,9vw,96px);height:clamp(64px,9vw,96px);border-radius:18px;background:var(--pri);color:#fff;font-size:clamp(36px,5vw,56px);font-weight:800;line-height:1}
+.arrowT:disabled{background:var(--soft);color:#b8bec9;opacity:1}
+.proj .tnota{padding:18px 20px;background:#fff;border:1px solid var(--line)}
+.proj .tdots i{width:28px;height:28px}
 .bigqr{position:fixed;inset:0;background:#fff;z-index:20;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:16px;text-align:center}
 .bigqr .qr img,.bigqr .qr canvas{width:min(78vh,90vw);height:min(78vh,90vw);display:block}
 .bigqr .t{font-size:clamp(20px,4vh,34px);font-weight:800}
@@ -567,7 +574,21 @@ function bootStudent(){
   }
 
   /* ---------- คลังแบบฝึก ---------- */
+  /* วันนี้ใช้ในห้องอย่างเดียว (ครูขอ 30 พ.ย.): ไม่มีหน้ารวมแบบฝึก · ไม่มีคาบ = จอ "สแกน QR จากครู"
+     เปิดคลังฝึกเองคืนได้โดยตั้ง HOME=true (หรือทำลิงก์ #home ภายหลัง) */
+  const HOME=false;
+  function renderScan(){
+    P.view='scan'; stopSelf();
+    $S.innerHTML=`<div class="hd"><div class="grow"><div class="t">เคาะจังหวะ</div></div><span class="pill warn" id="sync" hidden></span>${whoChip()}</div>
+    <div class="body" style="justify-content:center;align-items:center;text-align:center;gap:16px">
+      ${EXPIRED?'<div class="pill bad" style="font-size:15px;padding:6px 14px">QR นี้หมดเวลาแล้ว</div>':''}
+      <svg width="120" height="120" viewBox="0 0 24 24" fill="none" stroke="var(--ink)" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><path d="M3 8V4a1 1 0 0 1 1-1h4M16 3h4a1 1 0 0 1 1 1v4M21 16v4a1 1 0 0 1-1 1h-4M8 21H4a1 1 0 0 1-1-1v-4"/><rect x="7" y="7" width="4" height="4"/><rect x="13" y="7" width="4" height="4"/><rect x="7" y="13" width="4" height="4"/><path d="M13 13h4v4h-4z" stroke-dasharray="2 2"/></svg>
+      <div style="font-size:28px;font-weight:800">สแกน QR จากครู</div>
+    </div>`;
+    paintSync();
+  }
   function renderLib(){
+    if(!HOME){renderScan();return;}
     P.view='lib'; stopSelf();
     $S.innerHTML=`<div class="hd"><div class="grow"><div class="t">เคาะจังหวะ</div></div><span class="pill warn" id="sync" hidden></span>${whoChip()}</div>
     <div class="body" id="libBody">${SESS?sessCard():EXPIRED?'<div class="card" style="border:2px solid var(--bad)"><b style="color:var(--bad)">QR นี้หมดเวลาแล้ว</b><div class="small">ขอให้ครูกด "สร้าง QR ใหม่" แล้วสแกนอีกครั้ง · ตอนนี้ฝึกเองได้ แต่ยังไม่นับเป็นการสอบ</div></div>':''}${SETS.map(setHtml).join('')}</div>`;
@@ -612,7 +633,7 @@ function bootStudent(){
     /* เลื่อนข้อ: ลูกศรใหญ่ + เลขข้อใหญ่ + ปุ่มเลขทุกข้อ (ข้อที่ส่งแล้ว = ขอบเขียว) แตะเลขเพื่อกระโดดได้ */
     const done=x=>md==='exam'?EXR[exKey(SETS[x[0]].items[x[1]])]!=null:md==='self'?BEST[bestKey(SETS[x[0]].items[x[1]])]!=null:false;
     $S.innerHTML=`<div class="pv">
-      <div class="hd"><button class="back" data-a="back" aria-label="กลับคลังแบบฝึก">‹</button>
+      <div class="hd">${HOME?'<button class="back" data-a="back" aria-label="กลับคลังแบบฝึก">‹</button>':''}
         <div class="grow">${tag}</div><span class="pill warn" id="sync" hidden></span>${md==='self'?'':whoChip()}</div>
       <div class="ncard" id="ncard">
         <div class="inav"><button class="arrow" data-a="prev" ${k<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button>
@@ -876,7 +897,22 @@ function bootTeacher(){
     }
     const ex=S.mode==='exam', n=S.items.length, ti=Math.min(TS.ti,n-1), ii=S.items[ti], it=SETS[S.si].items[ii], M=model(it), on=RUN&&RUN.kind==='teacher';
     const link=linkOf(S);
-    $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบเก็บคะแนน':'ซ้อมพร้อมกัน'}</h1>${SHEET_URL&&ex?`<a class="btn" href="${SHEET_URL}" target="_blank" rel="noopener">เปิดชีตคะแนน</a>`:''}<button class="btn" data-t="new">สร้าง QR ใหม่</button></div>
+    const dots=`<div class="tdots" id="tdots">${Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''}"></i>`).join('')}</div>`;
+    const cntRow=ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:'';
+    $T.style.maxWidth=TS.hideQR?'none':'';
+    if(TS.hideQR){ /* โหมดฉาย: ไม่มี QR · โน้ตข้อที่เล่นตัวใหญ่เต็มความกว้าง */
+      $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบ':'ซ้อมพร้อมกัน'}</h1><button class="btn" data-t="qr">แสดง QR</button></div>
+      <div class="tcard proj">
+        <div class="tbig"><button class="arrowT" data-t="tprev" ${ti<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button><b class="pnum">ข้อ ${ii+1}</b><button class="arrowT" data-t="tnext" ${ti>=n-1?'disabled':''} aria-label="ข้อถัดไป">›</button></div>
+        <div class="tnota">${renderNota(it,{W:440,bpr:M.bars<=4?M.bars:Math.ceil(M.bars/2),syl:TS.syl,reserve:true,sf:14})}</div>
+        ${dots}
+        <div class="row" style="flex-wrap:wrap;gap:10px"><button class="sylbtn ${TS.syl?'on':''}" data-t="syl" style="margin-left:0">${TS.syl?'ซ่อนคำอ่าน':'แสดงคำอ่าน'}</button><span class="grow"></span>${stepper('bpm',S.bpm,'BPM')}
+          <button class="gbtn ${on?'dark':ex?'bad':''}" data-t="met" style="min-width:220px">${on?'■ หยุดเมโทรนอม':'▶ เปิดเมโทรนอม'}</button></div>
+        ${cntRow}
+      </div>`;
+      return;
+    }
+    $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบเก็บคะแนน':'ซ้อมพร้อมกัน'}</h1>${SHEET_URL&&ex?`<a class="btn" href="${SHEET_URL}" target="_blank" rel="noopener">เปิดชีตคะแนน</a>`:''}<button class="btn" data-t="qr">ซ่อน QR</button><button class="btn" data-t="new">สร้าง QR ใหม่</button></div>
     <div class="tgrid">
       <div class="tcard qrbox">
         <div class="tsec">ให้นักเรียนสแกน</div>
@@ -949,6 +985,7 @@ function bootTeacher(){
     else if(k==='syl'){TS.syl=!TS.syl;}
     else if(k==='big'){showBig();return;}
     else if(k==='cnt'){pollCount();return;}
+    else if(k==='qr'){TS.hideQR=!TS.hideQR;}
     else if(k==='copy'){const t=linkOf(S);try{await navigator.clipboard.writeText(t);b.textContent='คัดลอกแล้ว ✓';}catch(_){const r=document.createRange();r.selectNodeContents($('link'));const sel=getSelection();sel.removeAllRanges();sel.addRange(r);}return;}
     else if(k==='met'){
       if(RUN&&RUN.kind==='teacher'){runStop();}
