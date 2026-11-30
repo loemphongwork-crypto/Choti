@@ -205,20 +205,10 @@ const RAW=[
     'w | h h | q q q q | w',
     'q q h | q q h | h h | q q h',
     'h q q | q h q | h h | w',
-    'q q h | q h q | h q q | w']},
-  {name:'ฝึกเพิ่ม: ตัวกลม ตัวขาว ตัวดำ',bpm:76,items:[
-    'h h | w | h h | w',
-    'q q h | h q q | h h | h h',
+    'q q h | q h q | h q q | w',
     'h h | q q h | h h | w',
-    'q h q | q h q | w | h h',
-    'q h q | q q h | q h q | w',
-    'q q q q | h h | w | q q h',
-    'h q q | w | q q q q | h h',
     'q q h | w | h q q | w',
-    'w | q q q q | h h | q h q',
-    'w | q q h | h h | w',
     'q q q q | h h | q h q | w',
-    'h h | q q q q | w | q h q',
     'h q q | q q h | h h | w']}
 ];
 const SETS=RAW.map((s,si)=>({name:s.name,bpm:s.bpm,items:s.items.map((x,ii)=>{
@@ -869,7 +859,10 @@ function bootStudent(){
    ====================================================================== */
 function bootTeacher(){
   document.body.style.background='var(--page)';
-  let TS=LS.get('tap-teacher',null)||{mode:'together',si:0,items:[0,1,2,3,4,5],bpm:76,reps:2,sess:null,ti:0,syl:false};
+  let TS=LS.get('tap-teacher',null)||{mode:'together',si:0,items:[0,1,2,3,4,5,6,7,8,9],bpm:76,reps:2,sess:null,ti:0,syl:false,v:2};
+  /* รุ่น 2: ชุดเดียว 10 ข้อ (เอา "ฝึกเพิ่ม" ออก) · ค่าที่เคยเก็บไว้ปรับให้เข้ากัน */
+  if(TS.v!==2){TS.v=2;TS.si=0;TS.items=SETS[0].items.map((_,i)=>i);if(TS.sess&&!SETS[TS.sess.si])TS.sess=null;}
+  TS.items=TS.items.filter(i=>SETS[0].items[i]);
   const save=()=>LS.set('tap-teacher',TS);
   if(TS.sess&&Date.now()>TS.sess.t*1000+SESSION_HOURS*3600e3) TS.sess=null;
   if(TS.sess&&!TS.sess.bpm0) TS.sess.bpm0=TS.sess.bpm; /* QR ที่สร้างก่อนรุ่นนี้: ตรึงความเร็วในลิงก์ไว้ที่ค่าปัจจุบัน */
@@ -886,11 +879,9 @@ function bootTeacher(){
       $T.innerHTML=`<div class="row"><h1 class="grow">เคาะจังหวะ · หน้าครู</h1>${SHEET_URL?`<a class="btn" href="${SHEET_URL}" target="_blank" rel="noopener">เปิดชีตคะแนน</a>`:''}</div>
       <div class="tcard">
         <div class="seg2"><button data-t="mode" data-v="together" class="${ex?'':'on'}">ซ้อมพร้อมกัน</button><button data-t="mode" data-v="exam" class="${ex?'on':''}">สอบเก็บคะแนน</button></div>
-        <div class="row" style="flex-wrap:wrap"><span class="lab">ชุด</span><div class="chips">${SETS.map((x,i)=>`<button class="chip ${TS.si===i?'on':''}" data-t="set" data-v="${i}">${esc(x.name)}</button>`).join('')}</div></div>
         <div><div class="row" style="margin-bottom:6px"><span class="lab">ข้อ</span><span class="small grow">แตะเพื่อเลือก/เอาออก</span><button class="pill" data-t="all">เลือกทั้งหมด</button></div>
           <div class="ichips">${set.items.map((it,ii)=>`<button class="ichip ${TS.items.includes(ii)?'on':''}" data-t="item" data-v="${ii}"><b>${ii+1}</b><span class="grow">${renderNota(it,notaOpt(model(it)))}</span></button>`).join('')}</div></div>
-        <div class="row" style="flex-wrap:wrap;gap:16px"><div class="row"><span class="lab">ความเร็ว</span>${stepper('bpm',TS.bpm,'BPM')}</div>
-          ${ex?`<div class="row"><span class="lab">เล่นซ้ำ</span>${stepper('reps',TS.reps,'รอบต่อข้อ')}</div>`:''}</div>
+        ${ex?`<div class="row"><span class="lab">เล่นซ้ำ</span>${stepper('reps',TS.reps,'รอบต่อข้อ')}</div>`:''}
         <button class="gbtn ${ex?'bad':''}" data-t="create" ${TS.items.length?'':'disabled'}>สร้าง QR ${ex?'สอบ':'ซ้อมพร้อมกัน'}</button>
       </div>`;
       return;
@@ -901,7 +892,7 @@ function bootTeacher(){
     const cntRow=ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:'';
     $T.style.maxWidth=TS.hideQR?'none':'';
     if(TS.hideQR){ /* โหมดฉาย: ไม่มี QR · โน้ตข้อที่เล่นตัวใหญ่เต็มความกว้าง */
-      $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบ':'ซ้อมพร้อมกัน'}</h1><button class="btn" data-t="qr">แสดง QR</button></div>
+      $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบ':'ซ้อมพร้อมกัน'}</h1><button class="btn" data-t="qr">แสดง QR</button><button class="btn" data-t="new">สร้าง QR ใหม่</button></div>
       <div class="tcard proj">
         <div class="tbig"><button class="arrowT" data-t="tprev" ${ti<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button><b class="pnum">ข้อ ${ii+1}</b><button class="arrowT" data-t="tnext" ${ti>=n-1?'disabled':''} aria-label="ข้อถัดไป">›</button></div>
         <div class="tnota">${renderNota(it,{W:440,bpr:M.bars<=4?M.bars:Math.ceil(M.bars/2),syl:TS.syl,reserve:true,sf:14})}</div>
@@ -965,8 +956,7 @@ function bootTeacher(){
   $T.addEventListener('click',async e=>{
     const b=e.target.closest('[data-t]'); if(!b) return; const k=b.dataset.t;
     const S=TS.sess;
-    if(k==='mode'){TS.mode=b.dataset.v;if(TS.mode==='exam'&&TS.items.length===SETS[TS.si].items.length&&TS.si===0)TS.items=[2,3,4,5];if(TS.mode==='together'&&TS.si===0)TS.items=[0,1,2,3,4,5];}
-    else if(k==='set'){TS.si=+b.dataset.v;TS.items=SETS[TS.si].items.map((_,i)=>i).slice(0,6);TS.bpm=SETS[TS.si].bpm;}
+    if(k==='mode'){TS.mode=b.dataset.v;}
     else if(k==='item'){const v=+b.dataset.v;TS.items=TS.items.includes(v)?TS.items.filter(x=>x!==v):[...TS.items,v].sort((a,c)=>a-c);}
     else if(k==='all'){TS.items=SETS[TS.si].items.map((_,i)=>i);}
     else if(k==='bpm-'||k==='bpm+'){
