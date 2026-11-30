@@ -95,6 +95,16 @@ button.pill{min-height:34px;padding:4px 12px}
 .sylbtn{margin-left:auto;border-radius:999px;border:1px solid var(--line);padding:4px 12px;font-size:13px;min-height:36px;font-weight:600;white-space:nowrap}
 .sylbtn.on{background:var(--pri-soft);border-color:var(--pri);color:var(--pri)}
 .sylbtn.lock{color:var(--mute);background:var(--soft);border-color:var(--soft);display:inline-flex;align-items:center}
+.inav{display:grid;grid-template-columns:60px 1fr 60px;align-items:center;gap:8px;padding:2px 0 4px}
+.arrow{height:52px;border-radius:14px;background:var(--pri);color:#fff;font-size:34px;font-weight:800;line-height:1}
+.arrow:disabled{background:var(--soft);color:#b8bec9;opacity:1}
+.inum{text-align:center;font-size:17px;font-weight:700;color:var(--mute)}
+.inum b{font-size:34px;color:var(--ink);line-height:1;vertical-align:-3px;margin-left:2px}
+.inos{display:flex;gap:6px;justify-content:center;flex-wrap:wrap;padding:2px 0 4px}
+.ino{min-width:36px;height:36px;border-radius:999px;background:var(--soft);font-weight:700;font-size:15px;font-variant-numeric:tabular-nums}
+.ino.done{box-shadow:inset 0 0 0 2px var(--ok);color:var(--ok)}
+.ino.on{background:var(--dark);color:#fff}
+.nfoot{display:flex;justify-content:flex-end;padding:0 2px 4px}
 .ctl{display:flex;gap:8px;align-items:stretch;padding:10px 10px 0;flex-shrink:0}
 .tempo2{display:flex;align-items:center;gap:2px;background:var(--card);border-radius:12px;box-shadow:var(--shadow);padding:4px}
 .tempo2 button{width:38px;height:38px;border-radius:9px;background:var(--soft);font-size:20px;font-weight:700}
@@ -113,7 +123,7 @@ button.pill{min-height:34px;padding:4px 12px}
 .lastchip.ok{background:var(--ok)} .lastchip.warn{background:var(--warn)} .lastchip.bad{background:var(--bad)}
 @keyframes pop{from{transform:scale(.7)}to{transform:scale(1)}}
 .pad{flex:1;margin:10px;border-radius:22px;background:var(--pad);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;transition:background .06s;cursor:pointer;min-height:180px;text-align:center;padding:0 18px}
-.pad.hit{background:var(--pad-hit)}
+.pad.hit{background:#4f6fe8;box-shadow:inset 0 0 0 3px #9fb5ff,0 0 28px rgba(125,155,255,.55);transition:none} /* ไฟตอนกดค้าง */
 .pad .big{font-size:76px;font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
 .pad .big.word{font-size:38px}
 .pad .hint{font-size:14px;color:var(--onDark2);line-height:1.5;max-width:320px}
@@ -521,7 +531,7 @@ function bootStudent(){
   const scoreBpm=()=>mode()==='self'?P.bpm:SESS.bpm;
   function navList(){
     if(P.inSess&&SESS) return SESS.items.map(ii=>[SESS.si,ii]);
-    const a=[];SETS.forEach((s,si)=>s.items.forEach((_,ii)=>a.push([si,ii])));return a;
+    return SETS[P.si].items.map((_,ii)=>[P.si,ii]); /* ฝึกเอง: เลื่อนภายในชุดเดียวกัน */
   }
   const navPos=()=>navList().findIndex(([a,b])=>a===P.si&&b===P.ii);
   const whoChip=()=>{const p=person();return p?`<div class="who"><span>${esc(p.name)} · ${esc(p.no)}</span><button data-a="who">เปลี่ยนคน</button></div>`:'';};
@@ -598,20 +608,23 @@ function bootStudent(){
   function renderPlay(){
     P.view='play';
     const it=cur(), M=model(it), set=SETS[P.si], md=mode(), L=navList(), k=navPos();
-    const tag=md==='exam'?'<span class="pill bad">สอบ</span>':md==='together'?'<span class="pill pri">ซ้อมพร้อมกัน</span>':'';
+    const tag=md==='exam'?'<span class="pill bad">สอบ</span>':md==='together'?'<span class="pill pri">ซ้อมพร้อมกัน</span>':`<div class="s">${esc(set.name)}</div>`;
+    /* เลื่อนข้อ: ลูกศรใหญ่ + เลขข้อใหญ่ + ปุ่มเลขทุกข้อ (ข้อที่ส่งแล้ว = ขอบเขียว) แตะเลขเพื่อกระโดดได้ */
+    const done=x=>md==='exam'?EXR[exKey(SETS[x[0]].items[x[1]])]!=null:md==='self'?BEST[bestKey(SETS[x[0]].items[x[1]])]!=null:false;
     $S.innerHTML=`<div class="pv">
       <div class="hd"><button class="back" data-a="back" aria-label="กลับคลังแบบฝึก">‹</button>
-        <div class="grow"><div class="t">ข้อ ${P.ii+1} ${tag}</div>${md==='self'?`<div class="s">${esc(set.name)}</div>`:''}</div><span class="pill warn" id="sync" hidden></span>${md==='self'?'':whoChip()}</div>
+        <div class="grow">${tag}</div><span class="pill warn" id="sync" hidden></span>${md==='self'?'':whoChip()}</div>
       <div class="ncard" id="ncard">
-        <div class="nbar"><button class="nav" data-a="prev" ${k<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button>
-          <span class="pos">${k+1} / ${L.length}</span>
-          <button class="nav" data-a="next" ${k>=L.length-1?'disabled':''} aria-label="ข้อถัดไป">›</button>
-          ${md==='exam'?'<span class="sylbtn lock">สอบ: ซ่อนคำอ่าน</span>':`<button class="sylbtn ${P.syl?'on':''}" data-a="syl" aria-pressed="${P.syl}">${P.syl?'ซ่อนคำอ่าน':'คำอ่าน'}</button>`}</div>
+        <div class="inav"><button class="arrow" data-a="prev" ${k<=0?'disabled':''} aria-label="ข้อก่อนหน้า">‹</button>
+          <div class="inum">ข้อ <b>${P.ii+1}</b></div>
+          <button class="arrow" data-a="next" ${k>=L.length-1?'disabled':''} aria-label="ข้อถัดไป">›</button></div>
+        ${L.length>1?`<div class="inos">${L.map((x,j)=>`<button class="ino ${j===k?'on':''} ${done(x)?'done':''}" data-go="${j}" aria-label="ข้อ ${x[1]+1}">${x[1]+1}</button>`).join('')}</div>`:''}
         <div id="nota"></div>
+        ${md==='exam'?'':`<div class="nfoot"><button class="sylbtn ${P.syl?'on':''}" data-a="syl" aria-pressed="${P.syl}">${P.syl?'ซ่อนคำอ่าน':'คำอ่าน'}</button></div>`}
       </div>
       <div class="ctl" id="ctl"></div>
       <div class="padwrap"><div class="mrow"><div class="mdots" id="dots"></div><div id="res"></div></div>
-        <div class="pad" id="pad"><div class="big word" id="big"></div><div class="hint" id="hint"></div><div class="holdbar" id="holdBar"><i></i></div></div></div>
+        <div class="pad" id="pad"><div class="big word" id="big"></div><div class="hint" id="hint"></div></div></div>
     </div>`;
     const pad=$('pad');
     pad.addEventListener('pointerdown',onPad);pad.addEventListener('pointerup',releasePad);pad.addEventListener('pointercancel',releasePad);
@@ -638,11 +651,11 @@ function bootStudent(){
     const el=$('dots'); if(!el) return;
     if(mode()!=='self'){el.innerHTML=`<button class="tbtn" data-a="snd">เสียงตอนเคาะ: ${P.tapSnd?'เปิด':'ปิด'}</button>`;return;}
     const M=model(cur());
-    el.innerHTML=Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''} ${i===b?'lit':''}"></i>`).join('')+(P.phase==='count'?'<span class="lbl">นับนำ</span>':'');
+    el.innerHTML=Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''} ${i===b?'lit':''}"></i>`).join('');
   }
   function paintRes(){
     const el=$('res'); if(!el) return; const r=P.res;
-    el.innerHTML=r&&!P.attempt&&!r.incomplete?`<span class="lastchip ${sCls(r.score)}">${r.R>1?'เฉลี่ย ':''}${r.score} ${r.verdict}</span>`:'';
+    el.innerHTML=''; /* คะแนนขึ้นที่แพดที่เดียว */
   }
   function setPad(big,hint,word,color){
     const b=$('big'),h=$('hint'); if(!b) return;
@@ -657,29 +670,22 @@ function bootStudent(){
         <div class="padact"><button data-a="who">เปลี่ยนคน (ยืมเครื่อง)</button><button data-a="again">สอบอีกครั้ง</button></div>`;
       return;
     }
-    if(a){
-      const n=a.taps.length;
-      if(md==='self'){if(P.phase!=='count') setPad(n,n>=N?'ครบแล้ว':`จาก ${N}`);return;}
-      const rd=Math.floor((n-1)/N)+1;
-      setPad(md==='exam'?`${Math.min(rd,SESS.reps)}/${SESS.reps}`:rd,'รอบ');return;
-    }
+    /* ครูขอ: ระหว่างเคาะแพดว่างเปล่า มีแค่ไฟตอนกด (ตาเด็กอยู่ที่โน้ต) · จบแล้วขึ้นคะแนนอย่างเดียว */
+    if(a){setPad('','');return;}
     if(md==='exam'){
       const v=EXR[exKey(it)];
       const rid=LASTROW[exKey(it)], sent=!rid||!isPending(rid);
-      const st=sent?'<b>ส่งถึงครูแล้ว ✓</b>':`กำลังส่ง…${SYNC_ERR?' ('+SYNC_ERR+' · จะลองส่งเองเรื่อย ๆ อย่าเพิ่งปิดหน้านี้)':''}`;
-      if(v!=null){setPad(v,roundsTxt(P.res&&!P.res.incomplete?P.res:null)+st,false,sColorDark(v));return;}
-      if(P.res&&P.res.incomplete){setPad('ยังไม่ครบ',`เล่นได้ ${P.res.played}/${SESS.reps} รอบ · เริ่มใหม่ได้เลย`,true);return;}
-      setPad('พร้อม',SESS.reps>1?`เล่น ${SESS.reps} รอบต่อเนื่อง`:'',true);return;
+      const st=sent?'ส่งแล้ว ✓':`กำลังส่ง…${SYNC_ERR?' อย่าเพิ่งปิดหน้านี้':''}`;
+      if(v!=null){setPad(v,st,false,sColorDark(v));return;}
+      if(P.res&&P.res.incomplete){setPad('ไม่ครบ','',true);return;}
+      setPad('','');return;
     }
     if(md==='together'){
-      if(P.res){setPad(P.res.score,roundsTxt(P.res),false,sColorDark(P.res.score));return;}
-      setPad('พร้อม','',true);return;
+      if(P.res){setPad(P.res.score,'',false,sColorDark(P.res.score));return;}
+      setPad('','');return;
     }
-    if(P.phase==='listen'){setPad('ฟัง…','',true);return;}
-    if(P.phase==='count'){setPad(P.count,'นับนำ');return;}
-    if(P.phase==='go'){setPad('เคาะ!','',true);return;}
-    if(P.res){setPad(P.res.score,`ตรง ${P.res.ok} · ใกล้ ${P.res.near} · พลาด ${P.res.miss}`,false,sColorDark(P.res.score));return;}
-    setPad('พร้อม','กด <b>เริ่มเคาะ</b>',true);
+    if(P.res&&P.phase==='idle'){setPad(P.res.score,'',false,sColorDark(P.res.score));return;}
+    setPad('','');
   }
   function paintAll(){if(P.view!=='play')return;paintNota();paintCtl();paintDots(-1);paintPad();paintRes();}
 
@@ -727,8 +733,7 @@ function bootStudent(){
     if(!P.attempt){P.attempt={taps:[],rels:[],bpm:scoreBpm()};P.res=null;paintRes();}
     const a=P.attempt; a.taps.push(t);
     const n=a.taps.length, beat=60000/a.bpm;
-    if(md==='self'){if(P.phase!=='count') setPad(n,n>=N?'ครบแล้ว':`จาก ${N}`);}
-    else{const rd=Math.floor((n-1)/N)+1;setPad(md==='exam'?`${Math.min(rd,SESS.reps)}/${SESS.reps}`:rd,'รอบ');}
+    if(n===1) setPad('','');
     {const hi=md==='self'?M.hits[Math.min(n,N)-1]:M.hits[(n-1)%N];setTimeout(()=>paintNota(hi),30);}
     /* จบชุด: ครบแล้ว ~1.2 จังหวะ · หยุดเคาะนานกว่าช่วงห่างยาวสุดของโจทย์ + 2 จังหวะ (≥ 3 วิ) = จบ แล้วเคาะใหม่ = ชุดใหม่ (นับใหม่อัตโนมัติ) */
     const goal=md==='exam'?SESS.reps*N:md==='self'?N:Infinity;
@@ -804,6 +809,8 @@ function bootStudent(){
   $S.addEventListener('click',e=>{
     const pk=e.target.closest('[data-pick]');
     if(pk){ME.cur=pk.dataset.pick;LS.set('tap-me',ME);afterWho();return;}
+    const g=e.target.closest('[data-go]');
+    if(g){clearTimeout(ADV);ADV=null;const x=navList()[+g.dataset.go];if(x)openItem(x[0],x[1]);return;}
     const o=e.target.closest('[data-open]');
     if(o){const [si,ii]=o.dataset.open.split(',').map(Number);P.inSess=false;openItem(si,ii);return;}
     const b=e.target.closest('[data-a]'); if(!b) return; const k=b.dataset.a;
