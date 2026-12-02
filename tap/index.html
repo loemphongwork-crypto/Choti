@@ -153,6 +153,9 @@ button.pill{min-height:34px;padding:4px 12px}
 .seg2{display:flex;gap:6px}
 .seg2 button{flex:1;border-radius:10px;padding:8px 6px;background:var(--soft);font-weight:600;font-size:14px;min-height:44px}
 .seg2 button.on{background:var(--dark);color:#fff}
+.setpick{display:flex;flex-direction:column;gap:6px}
+.setpick button{text-align:left;border-radius:10px;padding:10px 12px;background:var(--soft);font-weight:600;font-size:14px;min-height:44px;border:2px solid transparent}
+.setpick button.on{border-color:var(--pri);background:#fff;color:var(--pri)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;min-height:38px}
 .chip.on{background:var(--pri);border-color:var(--pri);color:#fff}
@@ -196,6 +199,8 @@ button.pill{min-height:34px;padding:4px 12px}
 const API='https://script.google.com/macros/s/AKfycbz-k1yxFNJYDhZ4dLjBp5blupQ0cMEM4vDbwqTv7z9dIsxoyPVHvpt5dRupqHzG4XAEZw/exec';
 const SHEET_URL='https://docs.google.com/spreadsheets/d/1xT92evBNuKn-vIgkxywXL8i6XMwQKKh-WnHvKoFaYiY/edit';
 const SESSION_HOURS=3;
+/* ส่งผล "ซ้อมพร้อมกัน" เข้าแท็บ "ซ้อม" (ต้องใช้หลังบ้านรุ่น 2 ธ.ค. 69 ขึ้นไป ไม่งั้นแถวซ้อมจะไปปนแท็บ "คะแนน") */
+const SEND_PRACTICE=true;
 
 /* ===================== แบบฝึก (ข้อละ 4 ห้อง) ===================== */
 const RAW=[
@@ -209,7 +214,19 @@ const RAW=[
     'h h | q q h | h h | w',
     'q q h | w | h q q | w',
     'q q q q | h h | q h q | w',
-    'h q q | q q h | h h | w']}
+    'h q q | q q h | h h | w']},
+  /* คาบ 2 (2 ธ.ค. 69): เขบ็ด 1 ชั้น (e = คู่โยงคาน อ่าน ที-ที) ผสม กลม ขาว ดำ · เรียงจากง่ายไปยาก */
+  {name:'บทเรียน 2: เขบ็ด 1 ชั้น ผสม กลม ขาว ดำ',bpm:76,items:[
+    'q q e e q | q q h | q q e e q | w',
+    'e e q e e q | h h | e e q e e q | w',
+    'q e e q e e | h h | q e e q e e | w',
+    'e e e e q q | e e e e h | e e e e q q | w',
+    'h e e q | h e e q | e e e e h | w',
+    'w | e e e e e e e e | h h | w',
+    'q q e e e e | h q q | e e q h | w',
+    'e e q e e q | e e e e h | q e e q q | w',
+    'h e e e e | q q e e q | w | e e e e h',
+    'e e q q q | h e e q | e e e e q q | w']}
 ];
 const SETS=RAW.map((s,si)=>({name:s.name,bpm:s.bpm,items:s.items.map((x,ii)=>{
   const [ts,seq]=Array.isArray(x)?x:['4/4',x]; const [n,d]=ts.split('/').map(Number);
@@ -329,14 +346,19 @@ function renderNota(it,o={}){
   const Y=r=>r*RH+34;
   const wt=x=>1+.6*Math.log2(x.dur/.5), XS=new Map(), byBar={};
   M.notes.forEach(x=>(byBar[x.bar]=byBar[x.bar]||[]).push(x));
+  /* ความกว้างห้องตามจำนวนโน้ต (ห้องที่มีเขบ็ดเยอะได้ที่มากขึ้น ไม่ทับกัน) · แถวสั้นกว่า bpr ไม่ยืดเต็ม */
+  const BX=[], BW=[];
+  for(let r=0;r<rows;r++){const b0=r*bpr, here=Math.min(bpr,M.bars-b0);
+    const w=Array.from({length:here},(_,k)=>Math.max(1,.2*((byBar[b0+k]||[]).length)+.3)), tw=w.reduce((a,v)=>a+v,0);
+    let x=L+TS; w.forEach((v,k)=>{BX[b0+k]=x;BW[b0+k]=v/tw*here*barW;x+=BW[b0+k];});}
   Object.values(byBar).forEach(arr=>{const tot=arr.reduce((a,x)=>a+wt(x),0);let acc=0;
-    arr.forEach(x=>{const bi=x.bar%bpr;XS.set(x,L+TS+bi*barW+12+acc/tot*(barW-22));acc+=wt(x);});});
+    arr.forEach(x=>{XS.set(x,BX[x.bar]+12+acc/tot*(BW[x.bar]-22));acc+=wt(x);});});
   const X=x=>XS.get(x);
   let s=`<svg class="nota" viewBox="0 0 ${W} ${rows*RH+2}" style="--sf:${o.sf||10}px" role="img" aria-label="โน้ตข้อ ${it.no}">`;
   for(let r=0;r<rows;r++){
-    const y=Y(r), here=Math.min(bpr,M.bars-r*bpr), xEnd=L+TS+here*barW;
+    const y=Y(r), here=Math.min(bpr,M.bars-r*bpr), xEnd=BX[r*bpr+here-1]+BW[r*bpr+here-1];
     s+=`<line class="ln" x1="${L}" x2="${xEnd}" y1="${y}" y2="${y}"/><line class="bl" x1="${L}" x2="${L}" y1="${y-12}" y2="${y+12}"/>`;
-    for(let b=1;b<=here;b++){const x=L+TS+b*barW;s+=`<line class="bl" x1="${x}" x2="${x}" y1="${y-12}" y2="${y+12}"/>`;
+    for(let b=1;b<=here;b++){const x=BX[r*bpr+b-1]+BW[r*bpr+b-1];s+=`<line class="bl" x1="${x}" x2="${x}" y1="${y-12}" y2="${y+12}"/>`;
       if(r*bpr+b===M.bars)s+=`<line class="bl" style="stroke-width:3.2" x1="${x+2.5}" x2="${x+2.5}" y1="${y-12}" y2="${y+12}"/>`;}
     if(r===0)s+=`<text class="ts" x="${L+10}" y="${y-3}" text-anchor="middle">${it.ts.n}</text><text class="ts" x="${L+10}" y="${y+12}" text-anchor="middle">${it.ts.d}</text>`;
   }
@@ -378,13 +400,13 @@ function renderNota(it,o={}){
       if(x.tieNext&&M.notes[i+1]){
         const nx=P_[i+1];
         if(nx.r===r) s+=`<path d="M${cx+2} ${y+7} Q${(cx+nx.x)/2} ${y+17} ${nx.x-2} ${y+7}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;
-        else{const xe=L+TS+bpr*barW, xs=L+TS;s+=`<path d="M${cx+2} ${y+7} Q${(cx+xe)/2} ${y+16} ${xe} ${y+10}" fill="none" stroke="var(--ink)" stroke-width="1.6"/><path d="M${xs} ${Y(nx.r)+10} Q${(xs+nx.x)/2} ${Y(nx.r)+16} ${nx.x-2} ${Y(nx.r)+7}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;}
+        else{const xe=BX[x.bar]+BW[x.bar], xs=L+TS;s+=`<path d="M${cx+2} ${y+7} Q${(cx+xe)/2} ${y+16} ${xe} ${y+10}" fill="none" stroke="var(--ink)" stroke-width="1.6"/><path d="M${xs} ${Y(nx.r)+10} Q${(xs+nx.x)/2} ${Y(nx.r)+16} ${nx.x-2} ${Y(nx.r)+7}" fill="none" stroke="var(--ink)" stroke-width="1.6"/>`;}
       }
     }
     if(syl&&syl[i]){
       const parts=syl[i].split('-'), yy=r*RH+RH-6;
       if(parts.length>1){
-        const barEnd=L+TS+((x.bar%bpr)+1)*barW-6, nxt=M.notes[i+1]&&M.notes[i+1].bar===x.bar?P_[i+1].x-8:barEnd;
+        const barEnd=BX[x.bar]+BW[x.bar]-6, nxt=M.notes[i+1]&&M.notes[i+1].bar===x.bar?P_[i+1].x-8:barEnd;
         const span=Math.max(parts.length*14,Math.min(nxt,barEnd)-cx), step=span/parts.length;
         parts.forEach((t,k)=>{s+=`<text class="syl" x="${cx+k*step}" y="${yy}" text-anchor="middle">${t}</text>`;});
       } else s+=`<text class="syl" x="${cx}" y="${yy}" text-anchor="middle">${syl[i]}</text>`;
@@ -789,7 +811,13 @@ function bootStudent(){
       if(RUN&&RUN.kind==='self') runStop(); P.phase='idle';
       const k=bestKey(it); if(BEST[k]==null||r.score>BEST[k]){BEST[k]=r.score;LS.set('tap-best',BEST);}
     } else if(md==='together'){
-      P.res=takeResult(it,Math.max(1,Math.round(a.taps.length/N)),a.taps,a.bpm,true);
+      const R=Math.max(1,Math.round(a.taps.length/N));
+      P.res=takeResult(it,R,a.taps,a.bpm,true);
+      /* ผลซ้อมส่งเข้าแท็บ "ซ้อม" (แยกจากคะแนนสอบ) · แตะไม่ถึงครึ่งข้อ = เผลอแตะ ไม่ส่ง */
+      if(SEND_PRACTICE&&a.taps.length>=Math.max(2,Math.ceil(N/2))){
+        const bpm=Math.round(60000/tapBeat(a.taps,M,60000/a.bpm));
+        queueRow({...rowOf(it,'ซ้อม',P.res.score,R>1?P.res.rounds.map(x=>x.score).join(' / '):'',bpm),reps:R,kind:'practice'});
+      }
     } else {
       const n=a.taps.length;
       if(n<Math.max(2,Math.ceil(N/2))){P.res=null;paintAll();return;} /* เผลอแตะ */
@@ -812,7 +840,7 @@ function bootStudent(){
   }
   function rowOf(it,status,score,rounds,bpm){
     const p=person()||{name:'',room:'',no:''};
-    return {id:uid(),at:new Date().toISOString(),sid:SESS.id,set:SETS[SESS.si].name,item:it.no,bpm:bpm||SESS.bpm,reps:SESS.reps,
+    return {id:uid(),at:new Date().toISOString(),sid:SESS.id,set:SETS[SESS.si].name,setNo:SESS.si+1,item:it.no,bpm:bpm||SESS.bpm,reps:SESS.reps,
       name:p.name,room:p.room,no:p.no,dev:DEV,status,score,rounds};
   }
 
@@ -860,9 +888,12 @@ function bootStudent(){
 function bootTeacher(){
   document.body.style.background='var(--page)';
   let TS=LS.get('tap-teacher',null)||{mode:'together',si:0,items:[0,1,2,3,4,5,6,7,8,9],bpm:76,reps:2,sess:null,ti:0,syl:false,v:2};
-  /* รุ่น 2: ชุดเดียว 10 ข้อ (เอา "ฝึกเพิ่ม" ออก) · ค่าที่เคยเก็บไว้ปรับให้เข้ากัน */
-  if(TS.v!==2){TS.v=2;TS.si=0;TS.items=SETS[0].items.map((_,i)=>i);if(TS.sess&&!SETS[TS.sess.si])TS.sess=null;}
-  TS.items=TS.items.filter(i=>SETS[0].items[i]);
+  /* รุ่น 2: ชุดเดียว 10 ข้อ (เอา "ฝึกเพิ่ม" ออก) · รุ่น 3: เลือกชุดได้ · ค่าที่เคยเก็บไว้ปรับให้เข้ากัน */
+  if(TS.v!==2&&TS.v!==3){TS.si=0;TS.items=SETS[0].items.map((_,i)=>i);}
+  TS.v=3;
+  if(!SETS[TS.si]){TS.si=0;TS.items=SETS[0].items.map((_,i)=>i);}
+  if(TS.sess&&!SETS[TS.sess.si]) TS.sess=null;
+  TS.items=TS.items.filter(i=>SETS[TS.si].items[i]);
   const save=()=>LS.set('tap-teacher',TS);
   if(TS.sess&&Date.now()>TS.sess.t*1000+SESSION_HOURS*3600e3) TS.sess=null;
   if(TS.sess&&!TS.sess.bpm0) TS.sess.bpm0=TS.sess.bpm; /* QR ที่สร้างก่อนรุ่นนี้: ตรึงความเร็วในลิงก์ไว้ที่ค่าปัจจุบัน */
@@ -879,6 +910,7 @@ function bootTeacher(){
       $T.innerHTML=`<div class="row"><h1 class="grow">เคาะจังหวะ · หน้าครู</h1>${SHEET_URL?`<a class="btn" href="${SHEET_URL}" target="_blank" rel="noopener">เปิดชีตคะแนน</a>`:''}</div>
       <div class="tcard">
         <div class="seg2"><button data-t="mode" data-v="together" class="${ex?'':'on'}">ซ้อมพร้อมกัน</button><button data-t="mode" data-v="exam" class="${ex?'on':''}">สอบเก็บคะแนน</button></div>
+        ${SETS.length>1?`<div><div class="lab" style="margin-bottom:6px">ชุดแบบฝึก</div><div class="setpick">${SETS.map((s,si)=>`<button data-t="set" data-v="${si}" class="${si===TS.si?'on':''}">${esc(s.name)}</button>`).join('')}</div></div>`:''}
         <div><div class="row" style="margin-bottom:6px"><span class="lab">ข้อ</span><span class="small grow">แตะเพื่อเลือก/เอาออก</span><button class="pill" data-t="all">เลือกทั้งหมด</button></div>
           <div class="ichips">${set.items.map((it,ii)=>`<button class="ichip ${TS.items.includes(ii)?'on':''}" data-t="item" data-v="${ii}"><b>${ii+1}</b><span class="grow">${renderNota(it,notaOpt(model(it)))}</span></button>`).join('')}</div></div>
         ${ex?`<div class="row"><span class="lab">เล่นซ้ำ</span>${stepper('reps',TS.reps,'รอบต่อข้อ')}</div>`:''}
@@ -889,7 +921,7 @@ function bootTeacher(){
     const ex=S.mode==='exam', n=S.items.length, ti=Math.min(TS.ti,n-1), ii=S.items[ti], it=SETS[S.si].items[ii], M=model(it), on=RUN&&RUN.kind==='teacher';
     const link=linkOf(S);
     const dots=`<div class="tdots" id="tdots">${Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''}"></i>`).join('')}</div>`;
-    const cntRow=ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:'';
+    const cntRow=ex||SEND_PRACTICE?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:'';
     $T.style.maxWidth=TS.hideQR?'none':'';
     if(TS.hideQR){ /* โหมดฉาย: ไม่มี QR · โน้ตข้อที่เล่นตัวใหญ่เต็มความกว้าง */
       $T.innerHTML=`<div class="row"><h1 class="grow">${ex?'สอบ':'ซ้อมพร้อมกัน'}</h1><button class="btn" data-t="qr">แสดง QR</button><button class="btn" data-t="new">สร้าง QR ใหม่</button></div>
@@ -921,7 +953,7 @@ function bootTeacher(){
         <div class="tdots" id="tdots">${Array.from({length:M.bpb},(_,i)=>`<i class="${i===0?'a':''}"></i>`).join('')}</div>
         <button class="gbtn ${on?'dark':ex?'bad':''}" data-t="met">${on?'■ หยุดเมโทรนอม':'▶ เปิดเมโทรนอม'}</button>
         <div class="small">${ex?'เด็กหยุดเคาะประมาณ 3 วินาที = มือถือนับใหม่เอง · ครูบอกหยุด แล้วนับ "หนึ่ง สอง สาม สี่" ใหม่ได้เลย':'บอกเด็กให้ปัดไปข้อเดียวกับครู'}</div>
-        ${ex?`<div class="row" style="background:var(--soft);border-radius:12px;padding:10px 12px"><b class="grow" id="cnt">${CNT_TXT}</b><button class="pill" data-t="cnt">รีเฟรช</button></div>`:''}
+        ${cntRow}
       </div>
     </div>`;
     if(QR_CACHE&&QR_CACHE.link===link){$('qr').replaceWith(QR_CACHE.el);} /* ลิงก์เดิม = ใช้ภาพ QR เดิม ไม่วาดใหม่ */
@@ -930,9 +962,11 @@ function bootTeacher(){
   /* นับแถวที่ส่งถึงชีตของคาบนี้ (ทุก 10 วิ ระหว่างเปิดสอบ) */
   let CNT_TXT='ส่งถึงชีตแล้ว: กำลังเช็ก…', CNT_T=null;
   async function pollCount(){
-    clearTimeout(CNT_T); const S=TS.sess; if(!S||S.mode!=='exam'||!API) return;
+    clearTimeout(CNT_T); const S=TS.sess; if(!S||(S.mode!=='exam'&&!SEND_PRACTICE)||!API) return;
     try{const j=await (await fetch(API+'?class='+encodeURIComponent(S.id),{cache:'no-store'})).json();
-      if(j&&j.ok){const c=j.count;CNT_TXT=`ส่งถึงชีตแล้ว: ${c.people} คน · ครบ ${c.done} ข้อ${c.part?` · ไม่ครบ ${c.part}`:''}`;}}
+      if(j&&j.ok){const c=j.count, p=j.practice;
+        CNT_TXT=S.mode==='exam'?`ส่งถึงชีตแล้ว: ${c.people} คน · ครบ ${c.done} ข้อ${c.part?` · ไม่ครบ ${c.part}`:''}`
+          :p?`ผลซ้อมเข้าชีตแล้ว: ${p.people} คน · ${p.rows} ครั้ง`:'ผลซ้อมเข้าชีต: หลังบ้านยังเป็นรุ่นเก่า';}}
     catch(_){CNT_TXT='ส่งถึงชีตแล้ว: เช็กไม่ได้ (เน็ตครู)';}
     const el=$('cnt'); if(el) el.textContent=CNT_TXT;
     CNT_T=setTimeout(pollCount,10000);
@@ -957,6 +991,7 @@ function bootTeacher(){
     const b=e.target.closest('[data-t]'); if(!b) return; const k=b.dataset.t;
     const S=TS.sess;
     if(k==='mode'){TS.mode=b.dataset.v;}
+    else if(k==='set'){const v=+b.dataset.v;if(SETS[v]&&v!==TS.si){TS.si=v;TS.items=SETS[v].items.map((_,i)=>i);TS.bpm=SETS[v].bpm;}}
     else if(k==='item'){const v=+b.dataset.v;TS.items=TS.items.includes(v)?TS.items.filter(x=>x!==v):[...TS.items,v].sort((a,c)=>a-c);}
     else if(k==='all'){TS.items=SETS[TS.si].items.map((_,i)=>i);}
     else if(k==='bpm-'||k==='bpm+'){
@@ -982,7 +1017,7 @@ function bootTeacher(){
       else{const bpb=model(SETS[S.si].items[S.items[0]]).bpb;keepAwake();runLoop('teacher',{bpm:S.bpm,bpb,onBeat:x=>tDots(x%bpb),onStop:()=>setTimeout(paint,0)});}
     }
     save(); paint();
-    if(k==='create') {CNT_TXT='ส่งถึงชีตแล้ว: 0 คน';pollCount();}
+    if(k==='create') {CNT_TXT=TS.mode==='exam'?'ส่งถึงชีตแล้ว: 0 คน':'ผลซ้อมเข้าชีตแล้ว: 0 คน';pollCount();}
   });
   paint(); pollCount();
 }
