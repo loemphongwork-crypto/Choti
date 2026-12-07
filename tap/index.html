@@ -226,7 +226,19 @@ const RAW=[
     'q q e e e e | h q q | e e q h | w',
     'e e q e e q | e e e e h | q e e q q | w',
     'h e e e e | q q e e q | w | e e e e h',
-    'e e q q q | h e e q | e e e e q q | w']}
+    'e e q q q | h e e q | e e e e q q | w']},
+  /* คาบ 3 (ธ.ค. 69): ตัวหยุด (qr/hr/wr = ตัวหยุดตัวดำ/ขาว/กลม · ไม่ต้องเคาะ แต่ต้องนับ) · ดำ → ขาว → กลม → ผสมเขบ็ด */
+  {name:'บทเรียน 3: ตัวหยุด',bpm:76,items:[
+    'q q q qr | q q q qr | q qr q qr | w',
+    'q qr q qr | q q h | qr q qr q | w',
+    'h hr | h hr | q q hr | w',
+    'hr h | q q h | hr q q | w',
+    'w | wr | q q hr | w',
+    'q q qr q | h hr | q qr h | w',
+    'e e e e q qr | e e q h | e e e e q qr | w',
+    'e e qr e e qr | h hr | q e e q qr | w',
+    'qr q qr q | e e qr e e q | hr e e q | w',
+    'e e q qr q | wr | e e qr h | w']}
 ];
 const SETS=RAW.map((s,si)=>({name:s.name,bpm:s.bpm,items:s.items.map((x,ii)=>{
   const [ts,seq]=Array.isArray(x)?x:['4/4',x]; const [n,d]=ts.split('/').map(Number);
@@ -352,6 +364,8 @@ function renderNota(it,o={}){
     const w=Array.from({length:here},(_,k)=>Math.max(1,.2*((byBar[b0+k]||[]).length)+.3)), tw=w.reduce((a,v)=>a+v,0);
     let x=L+TS; w.forEach((v,k)=>{BX[b0+k]=x;BW[b0+k]=v/tw*here*barW;x+=BW[b0+k];});}
   Object.values(byBar).forEach(arr=>{const tot=arr.reduce((a,x)=>a+wt(x),0);let acc=0;
+    /* ตัวหยุดเต็มห้องวางกลางห้อง (ไม่ชิดเส้นกั้นห้อง) */
+    if(arr.length===1&&arr[0].rest){XS.set(arr[0],BX[arr[0].bar]+BW[arr[0].bar]/2);return;}
     arr.forEach(x=>{XS.set(x,BX[x.bar]+12+acc/tot*(BW[x.bar]-22));acc+=wt(x);});});
   const X=x=>XS.get(x);
   let s=`<svg class="nota" viewBox="0 0 ${W} ${rows*RH+2}" style="--sf:${o.sf||10}px" role="img" aria-label="โน้ตข้อ ${it.no}">`;
