@@ -238,7 +238,20 @@ const RAW=[
     'e e e e q qr | e e q h | e e e e q qr | w',
     'e e qr e e qr | h hr | q e e q qr | w',
     'qr q qr q | e e qr e e q | hr e e q | w',
-    'e e q qr q | wr | e e qr h | w']}
+    'e e q qr q | wr | e e qr h | w']},
+  /* คาบ 4 (9 ธ.ค. 69): สอบทบทวน ชุดเดียวสแกนครั้งเดียว · ครูเปิดนอมทิ้งไว้ เด็กสอบตามจังหวะตัวเอง
+     ข้อ 1–2 = ชุด 1 ข้อ 3, 9 · ข้อ 3–5 = ชุด 2 ข้อ 1, 2, 5 · ข้อ 6–10 = ชุด 3 ข้อ 1–5 (ไม่มีตัวหยุดผสมเขบ็ด) */
+  {name:'ทบทวนคาบ 4: สอบรวม',bpm:76,items:[
+    'w | h h | q q q q | w',
+    'q q q q | h h | q h q | w',
+    'q q e e q | q q h | q q e e q | w',
+    'e e q e e q | h h | e e q e e q | w',
+    'h e e q | h e e q | e e e e h | w',
+    'q q q qr | q q q qr | q qr q qr | w',
+    'q qr q qr | q q h | qr q qr q | w',
+    'h hr | h hr | q q hr | w',
+    'hr h | q q h | hr q q | w',
+    'w | wr | q q hr | w']}
 ];
 const SETS=RAW.map((s,si)=>({name:s.name,bpm:s.bpm,items:s.items.map((x,ii)=>{
   const [ts,seq]=Array.isArray(x)?x:['4/4',x]; const [n,d]=ts.split('/').map(Number);
